@@ -1,0 +1,134 @@
+# OpsGuard
+
+OpsGuard is a local monitoring and incident-response lab for a small order API. It demonstrates one complete operational loop: generate normal traffic, inject a controlled dependency failure, detect the resulting 5xx rate, investigate metrics and structured container logs, recover the service, and confirm alert resolution.
+
+This repository is intentionally not a SaaS platform and does not duplicate CI/CD work. Its scope is service instrumentation, container operations, Prometheus alerting, troubleshooting, and evidence-based recovery on a Windows laptop running Docker Desktop.
+
+## Operational scenario
+
+The sample service accepts order requests. A background load generator maintains roughly four requests per second. Its failure controller can reproduce a payment-dependency incident with a bounded error rate and latency. Prometheus evaluates the same error-rate and latency signals shown in Grafana; Alertmanager records and groups the alert locally.
+
+The core incident is `OrderServiceHighErrorRate`:
+
+- More than 25% of order requests return 5xx over one minute.
+- Traffic must exceed one request per second to avoid low-volume noise.
+- The condition must remain true for 30 seconds.
+- Recovery disables the injected failure and waits for the rate window to clear.
+
+## Architecture
+
+| Component | Purpose | Host access |
+| --- | --- | --- |
+| Order API | Instrumented Flask service and controlled failure target | http://127.0.0.1:8080 |
+| Load generator | Stable order traffic from inside the Compose network | None |
+| Prometheus | Scraping, PromQL, rule evaluation, 3-day/1 GB retention | http://127.0.0.1:9090 |
+| Alertmanager | Local grouping and alert lifecycle inspection | http://127.0.0.1:9093 |
+| Grafana | Provisioned service and container dashboard | http://127.0.0.1:3000 |
+| cAdvisor | Container CPU and memory metrics | None |
+
+All exposed ports bind to loopback. Grafana is anonymous read-only and does not create an initial admin account. The service's incident control endpoint is acceptable only because the environment is local and loopback-bound.
+
+See [docs/architecture.md](docs/architecture.md) for component decisions and trade-offs.
+
+## Requirements
+
+- Windows 11 with Docker Desktop using Linux containers
+- Docker Compose v2 or the Compose plugin supplied by Docker Desktop
+- PowerShell 7 or Windows PowerShell 5.1
+- Approximately 2 GB free RAM for the configured limits
+
+Node Exporter is omitted because Docker Desktop runs Linux containers inside a managed VM; its host metrics would describe that VM, not Windows. Loki is deferred until the core incident workflow is reliable.
+
+## Run the lab
+
+```powershell
+./scripts/start.ps1
+```
+
+If Windows PowerShell blocks local scripts, use a process-scoped bypass without changing the machine policy:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
+```
+
+The script validates the Compose model, builds the application, waits for all UIs, verifies every Prometheus target, and confirms that application and container metrics exist.
+
+Open Grafana at http://127.0.0.1:3000 and select **OpsGuard / OpsGuard Service Overview**. No login is required.
+
+Run the verified incident workflow:
+
+```powershell
+./scripts/simulate-incident.ps1
+```
+
+The run takes several minutes because the alert deliberately uses real rate windows and a `for` duration. Generated evidence is written under `artifacts/incidents/<timestamp>/` and is ignored by Git until manually reviewed.
+
+Stop the stack while preserving metrics:
+
+```powershell
+./scripts/stop.ps1
+```
+
+Remove the stack and all local monitoring data:
+
+```powershell
+./scripts/stop.ps1 -RemoveData
+```
+
+## Validate changes
+
+```powershell
+./scripts/test.ps1
+./scripts/verify-stack.ps1
+```
+
+Validation covers the Compose model, Grafana JSON, Prometheus rules and configuration, Alertmanager configuration, application behavior, live endpoints, scrape health, and expected metric families.
+
+## Investigation path
+
+During an incident:
+
+1. Confirm the alert state in Prometheus or Alertmanager.
+2. Check request volume so the ratio has enough traffic.
+3. Compare 5xx rate, p95 latency, target health, and `opsguard_failure_mode` in Grafana.
+4. Inspect `docker compose logs sample-service` for 503 responses and the failure-mode change event.
+5. Disable failure mode and verify new 201 responses.
+6. Wait for the rolling error window to clear and confirm the alert resolves.
+
+Detailed commands and decision points are in [docs/runbook.md](docs/runbook.md).
+
+## Repository layout
+
+```text
+app/                         Sample service, load generator, and tests
+monitoring/                  Prometheus, Alertmanager, and Grafana configuration
+scripts/                     Startup, validation, incident, and teardown automation
+docs/                        Architecture, plan, progress, learning notes, and runbook
+artifacts/incidents/         Generated local evidence, ignored by default
+compose.yaml                 Complete local environment
+```
+
+## Version and security decisions
+
+Images are pinned to explicit releases: Prometheus 3.15.1, Alertmanager 0.34.2, Grafana 13.3.0, cAdvisor 0.60.6, and Python 3.13.18 on Debian Trixie slim. Application packages are also pinned. Pinning makes the demo repeatable, but updates remain a manual maintenance task.
+
+cAdvisor requires privileged access and read-only host/engine mounts to collect container metrics. It is not published to the host and is appropriate only for this local lab. See [docs/architecture.md](docs/architecture.md) for the threat boundary.
+
+A Docker Scout scan of the final application image reported no critical findings and seven high findings. One is an unfixed Debian zlib advisory; six are attributed to Python packages that are absent from the running container's `pip list`, which is documented as an SBOM/scanner discrepancy in [docs/progress.md](docs/progress.md). The base was moved from Bookworm to Trixie because that reduced reported high findings from 15 to 7.
+
+## Current limitations
+
+- Alertmanager uses a local null receiver. Alert receipt is verified through its API, but no email or chat integration is configured because that would require secrets or an external account.
+- Application state and failure mode are in memory. Restarting the service clears them.
+- The service intentionally uses one Gunicorn worker with four threads because failure state and the Prometheus registry are process-local. Multiple workers would require shared control state and Prometheus multiprocess configuration.
+- Docker Desktop cAdvisor support can vary with its Linux VM and engine version.
+- Logs are structured and investigated through Docker. Loki is deliberately out of scope until the core path is proven.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Milestones and tasks](docs/tasks.md)
+- [Progress and evidence](docs/progress.md)
+- [Learning guide](docs/learning-guide.md)
+- [Incident runbook](docs/runbook.md)
+- [Verified incident report](docs/incident-report-2026-11-02.md)
