@@ -1,0 +1,45 @@
+groups:
+  - name: opsguard-service
+    rules:
+      - alert: OrderServiceHighErrorRate
+        expr: |
+          (
+            sum(rate(opsguard_http_requests_total{job="sample-service",route="/api/orders",status=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(opsguard_http_requests_total{job="sample-service",route="/api/orders"}[1m])), 0.001)
+          ) > 0.25
+          and
+          sum(rate(opsguard_http_requests_total{job="sample-service",route="/api/orders"}[1m])) > 1
+        for: 30s
+        labels:
+          severity: critical
+          service: order-api
+        annotations:
+          summary: Order API error rate exceeds 25 percent
+          description: More than 25 percent of order requests have returned 5xx for 30 seconds.
+
+      - alert: OrderServiceHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(opsguard_http_request_duration_seconds_bucket{job="sample-service",route="/api/orders"}[2m]))
+          ) > 0.75
+          and
+          sum(rate(opsguard_http_requests_total{job="sample-service",route="/api/orders"}[2m])) > 1
+        for: 1m
+        labels:
+          severity: warning
+          service: order-api
+        annotations:
+          summary: Order API p95 latency exceeds 750 ms
+          description: The p95 order request latency has exceeded 750 ms for one minute.
+
+      - alert: OrderServiceTargetDown
+        expr: up{job="sample-service"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: order-api
+        annotations:
+          summary: Prometheus cannot scrape the Order API
+          description: The sample-service metrics target has been unreachable for 30 seconds.

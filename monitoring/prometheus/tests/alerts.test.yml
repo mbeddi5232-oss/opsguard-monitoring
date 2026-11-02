@@ -1,0 +1,35 @@
+rule_files:
+  - ../rules/alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  - name: sustained high error rate fires
+    interval: 5s
+    input_series:
+      - series: 'opsguard_http_requests_total{job="sample-service",route="/api/orders",status="201",method="POST"}'
+        values: '0+10x30'
+      - series: 'opsguard_http_requests_total{job="sample-service",route="/api/orders",status="503",method="POST"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OrderServiceHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: order-api
+            exp_annotations:
+              summary: Order API error rate exceeds 25 percent
+              description: More than 25 percent of order requests have returned 5xx for 30 seconds.
+
+  - name: low traffic suppresses ratio alert
+    interval: 5s
+    input_series:
+      - series: 'opsguard_http_requests_total{job="sample-service",route="/api/orders",status="201",method="POST"}'
+        values: '0+1x30'
+      - series: 'opsguard_http_requests_total{job="sample-service",route="/api/orders",status="503",method="POST"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OrderServiceHighErrorRate
+        exp_alerts: []
