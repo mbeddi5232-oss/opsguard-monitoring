@@ -33,7 +33,7 @@ Security and hygiene checks:
 - cAdvisor is the only privileged container and has no published port.
 - Placeholder, diff-whitespace, and assignment-like secret-pattern scans passed.
 - Docker Scout found no critical vulnerabilities. Switching the application base from Debian Bookworm to Trixie reduced reported high findings from 15 to 7.
-- The remaining scan consists of one unfixed Debian zlib finding plus six Python package findings for `msgpack`, `setuptools`, and `urllib3`. Those three packages are not present in `python -m pip list` inside the running application container, so the discrepancy is retained as a scanner/SBOM limitation rather than silently ignored.
+- The remaining scan consists of one zlib record, five records for msgpack and urllib3 vendored inside pip, and one setuptools SBOM false positive. Runtime reachability and per-finding remediation are documented in `docs/security-review.md`; none is reachable through the current application request path.
 
 Risks found during implementation:
 

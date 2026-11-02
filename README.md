@@ -33,7 +33,7 @@ See [docs/architecture.md](docs/architecture.md) for component decisions and tra
 ## Requirements
 
 - Windows 11 with Docker Desktop using Linux containers
-- Docker Compose v2 or the Compose plugin supplied by Docker Desktop
+- Docker Compose plugin supplied by a current Docker Desktop release
 - PowerShell 7 or Windows PowerShell 5.1
 - Approximately 2 GB free RAM for the configured limits
 
@@ -114,7 +114,7 @@ Images are pinned to explicit releases: Prometheus 3.15.1, Alertmanager 0.34.2, 
 
 cAdvisor requires privileged access and read-only host/engine mounts to collect container metrics. It is not published to the host and is appropriate only for this local lab. See [docs/architecture.md](docs/architecture.md) for the threat boundary.
 
-A Docker Scout scan of the final application image reported no critical findings and seven high findings. One is an unfixed Debian zlib advisory; six are attributed to Python packages that are absent from the running container's `pip list`, which is documented as an SBOM/scanner discrepancy in [docs/progress.md](docs/progress.md). The base was moved from Bookworm to Trixie because that reduced reported high findings from 15 to 7.
+A Docker Scout scan of the final application image reported no critical findings and seven high records. Five belong to msgpack and urllib3 copies vendored inside pip but unused by OpsGuard; the msgpack advisories require a compiled extension that is absent. One setuptools record is an SBOM false positive, and one zlib record remains conservatively unresolved but has no OpsGuard request-path reachability. The complete evidence and remediation plan are in [docs/security-review.md](docs/security-review.md). The base was moved from Bookworm to Trixie because that reduced reported high findings from 15 to 7.
 
 ## Current limitations
 
@@ -132,3 +132,4 @@ A Docker Scout scan of the final application image reported no critical findings
 - [Learning guide](docs/learning-guide.md)
 - [Incident runbook](docs/runbook.md)
 - [Verified incident report](docs/incident-report-2026-11-02.md)
+- [Pre-push security review](docs/security-review.md)
