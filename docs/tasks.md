@@ -43,7 +43,7 @@ Exit criterion: Prometheus fires, Alertmanager receives, recovery succeeds, and 
 - [x] Validate all pinned images and configuration with Docker.
 - [x] Review container privileges, exposed ports, credentials, and tracked artifacts.
 - [x] Run repository hygiene and secret-pattern checks.
-- [ ] Create focused local commits for verified work.
+- [x] Create focused local commits for verified work.
 
 Exit criterion: tests pass, limitations are accurate, and Git history separates coherent verified changes.
 
