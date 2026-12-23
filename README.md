@@ -1,10 +1,16 @@
 # OpsGuard
 
-OpsGuard is a local monitoring and incident-response lab for a small order API, with an additive path for independently deployed HTTP applications. The bundled demo demonstrates one complete operational loop: generate normal traffic, inject a controlled dependency failure, detect the resulting 5xx rate, investigate metrics and structured container logs, recover the service, and confirm alert resolution.
+[![CI](https://github.com/mbeddi5232-oss/opsguard-monitoring/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mbeddi5232-oss/opsguard-monitoring/actions/workflows/ci.yml)
 
-This repository is intentionally not a SaaS platform and does not duplicate CI/CD work. Its scope is service instrumentation, container operations, Prometheus alerting, troubleshooting, and evidence-based recovery on a Windows laptop running Docker Desktop.
+**Is the API down, or did monitoring lose sight of it?** OpsGuard checks HTTP availability and Prometheus metrics separately. In a local [DeployFlow](https://github.com/mbeddi5232-oss/deployflow-cicd) drill, the API returned HTTP 200 while the metrics scrape failed. Alertmanager received the warning, and the drill restored the scrape configuration and confirmed recovery.
 
-**Try a monitoring failure.** With [DeployFlow configured](docs/deployflow.md#start-the-integration), run [the metrics drill](docs/deployflow.md#break-only-the-scrape). Watch Alertmanager receive a warning while the API still returns HTTP 200. The script restores the target and checks recovery.
+| Reproduce a failure | What to look for |
+| --- | --- |
+| [Stop the demo API](docs/deployflow.md#observe-an-incident) | The HTTP probe fails and `ExternalTargetDown` fires. |
+| [Break only the scrape](docs/deployflow.md#break-only-the-scrape) | The HTTP probe succeeds while `DeployFlowMetricsMissing` fires. [See the recorded recovery](docs/progress.md#automated-metrics-failure-23-december-2026). |
+| [Fail a dependency in the bundled order API](#run-the-lab) | Requests reach the service but return 5xx errors. Compare the alert with Grafana and container logs. |
+
+The bundled lab runs on Docker Desktop. Monitoring a separate DeployFlow instance is optional. Alertmanager receives alerts locally without sending external messages.
 
 ## Operational scenario
 
