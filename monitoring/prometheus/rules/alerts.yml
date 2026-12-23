@@ -43,3 +43,35 @@ groups:
         annotations:
           summary: Prometheus cannot scrape the Order API
           description: The sample-service metrics target has been unreachable for 30 seconds.
+
+  - name: opsguard-external-targets
+    rules:
+      - alert: ExternalTargetDown
+        expr: probe_success{job="external-http"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: External target health probe is failing
+          description: The HTTP health probe for {{ $labels.service }} at {{ $labels.instance }} has failed for 30 seconds.
+
+      - alert: ExternalTargetTelemetryMissing
+        expr: up{job="external-http"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: External target probe telemetry is missing
+          description: Prometheus has been unable to collect probe telemetry for {{ $labels.service }} at {{ $labels.instance }} for one minute.
+
+      - alert: DeployFlowMetricsMissing
+        expr: |
+          (up{job="external-app-metrics",service="deployflow"} == 0)
+          and on(service)
+          (probe_success{job="external-http",service="deployflow"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: DeployFlow responds but metrics collection is failing
+          description: Check the configured metrics path and Prometheus target error for {{ $labels.instance }}.

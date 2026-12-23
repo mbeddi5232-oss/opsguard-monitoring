@@ -33,3 +33,113 @@ tests:
       - eval_time: 2m
         alertname: OrderServiceHighErrorRate
         exp_alerts: []
+
+  - name: failed external health probe fires
+    interval: 5s
+    input_series:
+      - series: 'probe_success{job="external-http",instance="http://host.docker.internal:3001/api/health",service="launchradar"}'
+        values: '0x20'
+      - series: 'up{job="external-http",instance="http://host.docker.internal:3001/api/health",service="launchradar"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: ExternalTargetDown
+        exp_alerts:
+          - exp_labels:
+              instance: http://host.docker.internal:3001/api/health
+              job: external-http
+              service: launchradar
+              severity: critical
+            exp_annotations:
+              summary: External target health probe is failing
+              description: The HTTP health probe for launchradar at http://host.docker.internal:3001/api/health has failed for 30 seconds.
+
+  - name: missing external probe telemetry fires
+    interval: 5s
+    input_series:
+      - series: 'up{job="external-http",instance="http://host.docker.internal:3001/api/health",service="launchradar"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: ExternalTargetTelemetryMissing
+        exp_alerts:
+          - exp_labels:
+              instance: http://host.docker.internal:3001/api/health
+              job: external-http
+              service: launchradar
+              severity: warning
+            exp_annotations:
+              summary: External target probe telemetry is missing
+              description: Prometheus has been unable to collect probe telemetry for launchradar at http://host.docker.internal:3001/api/health for one minute.
+
+  - name: healthy external target stays quiet
+    interval: 5s
+    input_series:
+      - series: 'probe_success{job="external-http",instance="http://host.docker.internal:3001/api/health",service="launchradar"}'
+        values: '1x30'
+      - series: 'up{job="external-http",instance="http://host.docker.internal:3001/api/health",service="launchradar"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: ExternalTargetDown
+        exp_alerts: []
+      - eval_time: 1m15s
+        alertname: ExternalTargetTelemetryMissing
+        exp_alerts: []
+
+  - name: DeployFlow scrape outage with working health endpoint
+    interval: 5s
+    input_series:
+      - series: 'probe_success{job="external-http",service="deployflow",instance="http://host.docker.internal:18080/health"}'
+        values: '1x30'
+      - series: 'up{job="external-app-metrics",service="deployflow",instance="host.docker.internal:18080"}'
+        values: '0x16 1x14'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: DeployFlowMetricsMissing
+        exp_alerts: []
+      - eval_time: 1m10s
+        alertname: DeployFlowMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: external-app-metrics
+              service: deployflow
+              instance: host.docker.internal:18080
+              severity: warning
+            exp_annotations:
+              summary: DeployFlow responds but metrics collection is failing
+              description: Check the configured metrics path and Prometheus target error for host.docker.internal:18080.
+      - eval_time: 1m40s
+        alertname: DeployFlowMetricsMissing
+        exp_alerts: []
+
+  - name: DeployFlow outage generates one availability alert and recovers
+    interval: 5s
+    input_series:
+      - series: 'probe_success{job="external-http",service="deployflow",instance="http://host.docker.internal:18080/health"}'
+        values: '0x16 1x14'
+      - series: 'up{job="external-http",service="deployflow",instance="http://host.docker.internal:18080/health"}'
+        values: '1x30'
+      - series: 'up{job="external-app-metrics",service="deployflow",instance="host.docker.internal:18080"}'
+        values: '0x16 1x14'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: ExternalTargetDown
+        exp_alerts: []
+      - eval_time: 1m10s
+        alertname: ExternalTargetDown
+        exp_alerts:
+          - exp_labels:
+              job: external-http
+              service: deployflow
+              instance: http://host.docker.internal:18080/health
+              severity: critical
+            exp_annotations:
+              summary: External target health probe is failing
+              description: The HTTP health probe for deployflow at http://host.docker.internal:18080/health has failed for 30 seconds.
+      - eval_time: 1m10s
+        alertname: DeployFlowMetricsMissing
+        exp_alerts: []
+      - eval_time: 1m40s
+        alertname: ExternalTargetDown
+        exp_alerts: []

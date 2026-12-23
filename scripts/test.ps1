@@ -9,7 +9,9 @@ try {
   & docker compose config --quiet
   if ($LASTEXITCODE -ne 0) { throw 'Compose configuration validation failed.' }
 
-  Get-Content -Raw 'monitoring/grafana/dashboards/opsguard-overview.json' | ConvertFrom-Json | Out-Null
+  foreach ($dashboard in Get-ChildItem 'monitoring/grafana/dashboards' -Filter '*.json' -File) {
+    Get-Content -LiteralPath $dashboard.FullName -Raw -Encoding UTF8 | ConvertFrom-Json | Out-Null
+  }
   Write-Output 'Grafana dashboard JSON: valid'
 
   & docker run --rm --entrypoint promtool `

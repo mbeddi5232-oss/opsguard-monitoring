@@ -14,3 +14,8 @@ inhibit_rules:
     target_matchers:
       - service="order-api"
     equal: [service]
+  - source_matchers:
+      - alertname="ExternalTargetTelemetryMissing"
+    target_matchers:
+      - alertname="ExternalTargetDown"
+    equal: [service, instance]

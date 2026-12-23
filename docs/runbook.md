@@ -1,5 +1,7 @@
 # Order API incident runbook
 
+For the independent API outage and metrics collection exercise, use the [DeployFlow runbook](deployflow.md).
+
 ## Scope
 
 This runbook covers these alerts:

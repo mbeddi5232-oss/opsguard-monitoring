@@ -19,16 +19,22 @@ foreach ($entry in $endpoints.GetEnumerator()) {
   Write-Output "Ready: $($entry.Key)"
 }
 
+Wait-ForCondition -Description 'provisioned DeployFlow dashboard' -TimeoutSeconds $StartupTimeoutSeconds -Condition {
+  $dashboard = Invoke-JsonRequest -Uri 'http://127.0.0.1:3000/api/dashboards/uid/opsguard-deployflow'
+  $dashboard.dashboard.uid -eq 'opsguard-deployflow' -and $dashboard.dashboard.panels.Count -gt 0
+}
+Write-Output 'Grafana: DeployFlow dashboard provisioned (target optional)'
+
 Wait-ForCondition -Description 'all Prometheus scrape targets' -TimeoutSeconds $StartupTimeoutSeconds -Condition {
   $targets = Invoke-JsonRequest -Uri 'http://127.0.0.1:9090/api/v1/targets'
-  $requiredJobs = @('prometheus', 'sample-service', 'cadvisor')
+  $requiredJobs = @('prometheus', 'sample-service', 'cadvisor', 'blackbox-exporter')
   foreach ($job in $requiredJobs) {
     $matching = @($targets.data.activeTargets | Where-Object { $_.labels.job -eq $job -and $_.health -eq 'up' })
     if ($matching.Count -eq 0) { return $false }
   }
   return $true
 }
-Write-Output 'Prometheus targets up: prometheus, sample-service, cadvisor'
+Write-Output 'Prometheus targets up: prometheus, sample-service, cadvisor, blackbox-exporter'
 
 Wait-ForCondition -Description 'sample service traffic metrics' -TimeoutSeconds 30 -Condition {
   @(Get-PrometheusQuery -Query 'sum(rate(opsguard_http_requests_total{route="/api/orders"}[1m]))').Count -gt 0

@@ -62,3 +62,24 @@ Exit criterion: logging adds diagnostic value and does not weaken core reliabili
 - [ ] Re-run the complete workflow from a clean volume state.
 
 Exit criterion: every portfolio claim points to reproducible configuration or genuine evidence.
+
+## M7 — Independent application integration
+
+- [x] Add opt-in HTTP probing without replacing the bundled demo.
+- [x] Separate target failure from probe telemetry failure.
+- [x] Add an external-target dashboard and rule tests.
+- [x] Document Windows/Docker Desktop connectivity and LaunchRadar prerequisites.
+- [ ] Verify health and alert behavior against a running LaunchRadar instance.
+- [ ] Add LaunchRadar request-rate, error-rate, and latency alerts only after native metrics exist and are inspected.
+
+Exit criterion: a real LaunchRadar health failure fires in Prometheus, reaches Alertmanager, recovers through LaunchRadar's own runbook, and resolves with reviewed evidence.
+
+## Independent DeployFlow monitoring
+
+- [x] Preserve the existing generic target while configuring DeployFlow health and metrics.
+- [x] Verify Grafana provisioning and run every panel query through its Prometheus data source.
+- [x] Record a controlled API outage, Alertmanager receipt and recovery.
+- [x] Test a separate broken metrics path with health still passing.
+- [x] Verify rule timing, suppression and recovery with promtool.
+
+See the [operator steps](deployflow.md). LaunchRadar remains a separate, unverified integration.

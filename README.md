@@ -1,6 +1,6 @@
 # OpsGuard
 
-OpsGuard is a local monitoring and incident-response lab for a small order API. It demonstrates one complete operational loop: generate normal traffic, inject a controlled dependency failure, detect the resulting 5xx rate, investigate metrics and structured container logs, recover the service, and confirm alert resolution.
+OpsGuard is a local monitoring and incident-response lab for a small order API, with an additive path for independently deployed HTTP applications. The bundled demo demonstrates one complete operational loop: generate normal traffic, inject a controlled dependency failure, detect the resulting 5xx rate, investigate metrics and structured container logs, recover the service, and confirm alert resolution.
 
 This repository is intentionally not a SaaS platform and does not duplicate CI/CD work. Its scope is service instrumentation, container operations, Prometheus alerting, troubleshooting, and evidence-based recovery on a Windows laptop running Docker Desktop.
 
@@ -25,6 +25,7 @@ The core incident is `OrderServiceHighErrorRate`:
 | Alertmanager | Local grouping and alert lifecycle inspection | http://127.0.0.1:9093 |
 | Grafana | Provisioned service and container dashboard | http://127.0.0.1:3000 |
 | cAdvisor | Container CPU and memory metrics | None |
+| Blackbox Exporter | HTTP availability probes for opt-in external targets | None |
 
 All exposed ports bind to loopback. Grafana is anonymous read-only and does not create an initial admin account. The service's incident control endpoint is acceptable only because the environment is local and loopback-bound.
 
@@ -97,6 +98,22 @@ During an incident:
 
 Detailed commands and decision points are in [docs/runbook.md](docs/runbook.md).
 
+## Monitor DeployFlow
+
+[Run the two-project exercise](docs/deployflow.md) to monitor a separate FastAPI container from OpsGuard. Blackbox Exporter checks availability and Prometheus scrapes native counters and latency histograms. The [Grafana dashboard](http://127.0.0.1:3000/d/opsguard-deployflow) shows both paths. The observer records an outage and its recovery without controlling the API.
+
+## Monitor an independent application
+
+External application monitoring is disabled until a target is configured. For LaunchRadar running in a separate Docker Compose project, OpsGuard can probe a real health endpoint through Docker Desktop and can optionally scrape native Prometheus metrics when LaunchRadar actually exposes them.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-external-target.ps1 `
+  -HealthUrl http://host.docker.internal:3001/api/health `
+  -Service launchradar
+```
+
+This adds real availability, HTTP status, and probe-duration signals to the **OpsGuard External Targets** dashboard. It does not claim application request rate, error rate, or request latency. See [docs/external-targets.md](docs/external-targets.md) for the Windows/Docker Desktop network model, LaunchRadar prerequisites, optional metrics configuration, alerts, and verification steps.
+
 ## Repository layout
 
 ```text
@@ -110,7 +127,7 @@ compose.yaml                 Complete local environment
 
 ## Version and security decisions
 
-Images are pinned to explicit releases: Prometheus 3.15.1, Alertmanager 0.34.2, Grafana 13.3.0, cAdvisor 0.60.6, and Python 3.13.18 on Debian Trixie slim. Application packages are also pinned. Pinning makes the demo repeatable, but updates remain a manual maintenance task.
+Images are pinned to explicit releases: Prometheus 3.15.1, Alertmanager 0.34.2, Grafana 13.3.0, cAdvisor 0.60.6, Blackbox Exporter 0.29.1, and Python 3.13.18 on Debian Trixie slim. Application packages are also pinned. Pinning makes the demo repeatable, but updates remain a manual maintenance task.
 
 cAdvisor requires privileged access and read-only host/engine mounts to collect container metrics. It is not published to the host and is appropriate only for this local lab. See [docs/architecture.md](docs/architecture.md) for the threat boundary.
 
@@ -123,6 +140,7 @@ A Docker Scout scan of the final application image reported no critical findings
 - The service intentionally uses one Gunicorn worker with four threads because failure state and the Prometheus registry are process-local. Multiple workers would require shared control state and Prometheus multiprocess configuration.
 - Docker Desktop cAdvisor support can vary with its Linux VM and engine version.
 - Logs are structured and investigated through Docker. Loki is deliberately out of scope until the core path is proven.
+- The DeployFlow exercise does not verify LaunchRadar availability. Native metrics, request error-rate alerts, and request-latency alerts remain conditional on LaunchRadar-side instrumentation.
 
 ## Documentation
 
@@ -133,3 +151,4 @@ A Docker Scout scan of the final application image reported no critical findings
 - [Incident runbook](docs/runbook.md)
 - [Verified incident report](docs/incident-report-2026-11-02.md)
 - [Pre-push security review](docs/security-review.md)
+- [External application integration](docs/external-targets.md)

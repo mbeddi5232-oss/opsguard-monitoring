@@ -12,6 +12,9 @@ load-generator -> order API -> Prometheus metrics -> alert rule -> Alertmanager
                          +-> JSON logs    +-> provisioned Grafana dashboard
 
 Docker engine -> cAdvisor -> Prometheus -> Grafana container panels
+
+independent app health URL -> Blackbox Exporter -> Prometheus -> external-target dashboard and alerts
+independent app /metrics (optional) -------------> Prometheus
 ```
 
 ## Components
@@ -51,6 +54,14 @@ cAdvisor reads Docker and Linux VM data through privileged access and read-only 
 
 Node Exporter is excluded because the Linux container would report Docker Desktop VM metrics. A Windows Exporter deployment would require a separate privileged host installation and broader scope.
 
+### External application path
+
+Blackbox Exporter implements the Prometheus multi-target exporter pattern for opt-in HTTP targets. Target definitions use Prometheus file discovery and are generated locally, so LaunchRadar remains an independent Compose project and no application URL is hardcoded into the versioned Prometheus configuration.
+
+On Docker Desktop for Windows, the exporter reaches a loopback-published application through `host.docker.internal`. The exporter has no published host port and receives a read-only probe configuration. Prometheus separately scrapes the exporter itself so exporter health and target health are distinguishable.
+
+Native application metrics use a second, empty-by-default file-discovery job. This separation prevents a successful HTTP health probe from being misrepresented as request instrumentation. The bundled order API dashboard and incident path do not depend on either external discovery file.
+
 ## Failure and recovery model
 
 The load generator sends approximately four valid orders per second. Failure mode adds 200 ms latency and returns 503 for a configurable fraction of order requests. The standard incident uses a 100% error rate so the threshold crossing is deterministic.
@@ -76,10 +87,24 @@ The one-minute rate and 30-second hold mean detection is intentionally not immed
 
 ## Resource model
 
-Compose caps the stack at roughly 2 GB of container memory and 2.75 CPUs. A verified idle/low-traffic snapshot used about 500 MB in total; Grafana was the largest consumer at roughly 320 MB. Prometheus has the largest allowance because it stores time-series data. These are guardrails for a 16 GB development laptop, not production capacity settings.
+Compose caps the stack at roughly 2.1 GB of container memory and 3 CPUs. The previously verified six-container stack used about 500 MB at idle/low traffic; no updated measurement including Blackbox Exporter has been recorded. Prometheus has the largest allowance because it stores time-series data. These are guardrails for a 16 GB development laptop, not production capacity settings.
 
 ## Deferred scope
 
 Loki and a log collector are deferred. Docker JSON logs already support the investigation requirement, and adding a second storage path before the metric/alert lifecycle is proven would increase memory, configuration, and failure modes. Loki becomes justified only after the core workflow is repeatable and a concrete log query improves diagnosis.
 
 Ansible is also excluded. Compose is already the correct reproducible interface for a single local Docker Desktop host; configuration management would add ceremony without another managed host.
+
+## DeployFlow integration
+
+```text
+Blackbox Exporter -> host.docker.internal:18080/health  -> DeployFlow API
+Prometheus        -> host.docker.internal:18080/metrics -> DeployFlow process registry
+Prometheus        -> Blackbox Exporter /probe           -> probe result
+Grafana           -> Prometheus                         -> task and availability panels
+Prometheus        -> Alertmanager                       -> local receipt and clearance
+```
+
+DeployFlow and OpsGuard share no Docker network, volume or service startup dependency. The opt-in discovery files `deployflow-http.json` and `deployflow-metrics.json` coexist with the existing generic pair. Only configuration is written locally. The [observer](../scripts/observe-deployflow.ps1) reads monitoring APIs and stores evidence locally. It never controls DeployFlow.
+
+Grafana polls the mounted dashboard directory every 15 seconds because Windows bind mounts may miss file change notifications. Data is refreshed independently by the dashboard. Request rate and latency use only task route counters and histogram buckets, not synthetic requests to the health endpoint.

@@ -7,6 +7,7 @@ providers:
     type: file
     disableDeletion: true
     allowUiUpdates: false
-    updateIntervalSeconds: 10
+    # Poll the Windows bind mount because file watch events may not reach Grafana.
+    updateIntervalSeconds: 15
     options:
       path: /var/lib/grafana/dashboards

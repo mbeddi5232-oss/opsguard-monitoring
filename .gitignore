@@ -7,6 +7,8 @@ __pycache__/
 !.env.example
 artifacts/incidents/*
 !artifacts/incidents/.gitkeep
+monitoring/prometheus/targets/*.json
+!monitoring/prometheus/targets/.gitkeep
 *.log
 .DS_Store
 Thumbs.db

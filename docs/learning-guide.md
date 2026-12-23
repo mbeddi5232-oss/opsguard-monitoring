@@ -61,6 +61,12 @@ This avoids jumping from an alert directly to a restart without understanding th
 
 Linux containers run inside Docker Desktop's managed Linux VM. cAdvisor sees container and VM-facing cgroup data. It does not provide full Windows host observability. Installing another exporter inside Compose would not change that boundary.
 
+### Synthetic probes versus application instrumentation
+
+A Blackbox Exporter probe answers whether a URL is reachable, which status it returned, and how long that single probe took. It does not observe the application's real request population. Therefore `probe_success` supports an availability alert, but it cannot produce a trustworthy user-request error ratio.
+
+Prometheus can scrape an independent application's native `/metrics` endpoint through a separate job. Request-rate, error-rate, and latency alerts become valid only after those counters and histograms exist, their labels are bounded, and real traffic exercises them.
+
 ## Exercises
 
 1. Change failure mode to 10% and explain why the critical alert should stay inactive.
@@ -69,6 +75,7 @@ Linux containers run inside Docker Desktop's managed Linux VM. cAdvisor sees con
 4. Reduce traffic below one request per second and confirm the high-error alert is gated.
 5. Compare theoretical detection time with the value recorded in `summary.json`.
 6. Explain why request IDs must not be Prometheus labels but are useful in logs.
+7. Configure a local external target, then explain the difference between `probe_success == 0` and `up{job="external-http"} == 0`.
 
 ## Interview defense
 
@@ -82,3 +89,13 @@ Be prepared to explain:
 - why Loki and Node Exporter were excluded;
 - what evidence proves the alert path worked end to end;
 - what would change for multiple application replicas or a production environment.
+
+## Explain the DeployFlow exercise
+
+Compare the three signals in the [DeployFlow dashboard](http://127.0.0.1:3000/d/opsguard-deployflow).
+
+- `up{job="external-http",service="deployflow"}` describes the collection of a Blackbox probe result.
+- `probe_success{service="deployflow"}` describes the target HTTP check itself.
+- `up{job="external-app-metrics",service="deployflow"}` describes Prometheus reading the native application metrics.
+
+In the outage, the exporter kept answering even when the application stopped. In the metrics-only drill, the application kept serving requests while its configured scrape URL returned 404. Only the first incident should page for availability. Review [both scenarios](deployflow.md) and explain why a zero 5xx rate alone cannot prove that a stopped service is healthy.
