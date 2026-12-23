@@ -83,3 +83,9 @@ Exit criterion: a real LaunchRadar health failure fires in Prometheus, reaches A
 - [x] Verify rule timing, suppression and recovery with promtool.
 
 See the [operator steps](deployflow.md). LaunchRadar remains a separate, unverified integration.
+
+## Metrics incident automation
+
+- [x] Require alert delivery and recovery with a successful health probe.
+- [x] Test restoration on timeout, refusal of an unexpected target and preservation of a concurrent edit.
+- [x] Include the isolated tests in the validation workflow.

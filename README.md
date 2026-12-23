@@ -4,6 +4,8 @@ OpsGuard is a local monitoring and incident-response lab for a small order API, 
 
 This repository is intentionally not a SaaS platform and does not duplicate CI/CD work. Its scope is service instrumentation, container operations, Prometheus alerting, troubleshooting, and evidence-based recovery on a Windows laptop running Docker Desktop.
 
+**Try a monitoring failure.** With [DeployFlow configured](docs/deployflow.md#start-the-integration), run [the metrics drill](docs/deployflow.md#break-only-the-scrape). Watch Alertmanager receive a warning while the API still returns HTTP 200. The script restores the target and checks recovery.
+
 ## Operational scenario
 
 The sample service accepts order requests. A background load generator maintains roughly four requests per second. Its failure controller can reproduce a payment-dependency incident with a bounded error rate and latency. Prometheus evaluates the same error-rate and latency signals shown in Grafana; Alertmanager records and groups the alert locally.

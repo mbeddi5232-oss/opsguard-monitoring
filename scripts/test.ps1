@@ -2,6 +2,7 @@
 param()
 
 . "$PSScriptRoot/common.ps1"
+& "$PSScriptRoot/tests/test-drill.ps1"
 Assert-DockerEngine
 
 Push-Location $script:RepositoryRoot

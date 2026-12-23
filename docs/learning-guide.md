@@ -99,3 +99,7 @@ Compare the three signals in the [DeployFlow dashboard](http://127.0.0.1:3000/d/
 - `up{job="external-app-metrics",service="deployflow"}` describes Prometheus reading the native application metrics.
 
 In the outage, the exporter kept answering even when the application stopped. In the metrics-only drill, the application kept serving requests while its configured scrape URL returned 404. Only the first incident should page for availability. Review [both scenarios](deployflow.md) and explain why a zero 5xx rate alone cannot prove that a stopped service is healthy.
+
+## When health stays green
+
+Try [the scrape drill](deployflow.md#break-only-the-scrape). Before running it, predict the values of probe_success for the health check and up for the application scrape. Compare them at the time of the warning. Look at the scrape URL in Prometheus Targets before restarting any service. A broken monitoring path can hide request counts and latency even while the application responds normally.

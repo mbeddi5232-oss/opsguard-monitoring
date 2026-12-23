@@ -104,3 +104,9 @@ Observation intervals include Docker startup or shutdown, scraping, evaluation a
 Raw evidence: `artifacts/incidents/deployflow-metrics-20261223-172127/`. At 17:21:27 UTC the local metrics target was changed to `/metrics-drill-missing`. At 17:22:59 the observer confirmed `DeployFlowMetricsMissing` firing and received by Alertmanager. The health endpoint returned 200, probe success was 1, native scrape was 0 and there were no availability alerts for DeployFlow. The correct `/metrics` target was restored and collection and alert clearance were verified at 17:23:30 UTC.
 
 The [runbook](deployflow.md) reproduces both checks. No changes to LaunchRadar and no external delivery claims.
+
+## Automated metrics failure, 23 December 2026
+
+On Docker Desktop, `scripts/drill-metrics.ps1` first stopped before injection because Windows PowerShell converted a null backup path to an empty string. Passing a typed null fixed the atomic replacement. In the successful run, injection started at 19:17:48 UTC. At 19:19:28 the script observed a failed scrape, a successful health probe, a firing DeployFlowMetricsMissing alert and an active warning in local Alertmanager. Direct health returned 200. The script restored the target at 19:19:28 and confirmed recovery and clearance at 19:19:59. These are observation times for one local drill.
+
+`scripts/test.ps1` passed Compose validation, dashboard parsing, promtool configuration and rule tests, amtool verification, the application test build and three isolated script tests. Those tests use a fixture to exercise timeout, unexpected target and concurrent edits. Only the live drill above demonstrates real alert delivery. `scripts/verify-stack.ps1` and `scripts/observe-deployflow.ps1` then passed.

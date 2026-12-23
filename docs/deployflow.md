@@ -54,7 +54,19 @@ The task panels exclude probes, scrapes and unmatched paths. The two-minute traf
 
 A disabled or removed target has no series. This is distinct from a configured target returning a failed scrape. The metrics warning does not detect missing individual metric families in a valid scrape. The observer checks those families separately.
 
-To reproduce a metrics-only fault, repeat the configure command with the metrics path changed to `/metrics-drill-missing`. Keep the health path unchanged. Once the warning reaches Alertmanager, restore the original configure command even if the test failed, then verify the scrape and alert clearance.
+## Break only the scrape
+
+After the observer confirms a healthy baseline on port 18080, run this from OpsGuard.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\drill-metrics.ps1
+```
+
+The script changes only the dedicated metrics discovery file to request `/metrics-drill-missing`. It requires a failed scrape, a healthy HTTP probe, a firing warning in Prometheus and an active warning in Alertmanager. It checks the host directly and restores the file in a finally block even on timeout. It preserves a concurrent edit detected before restoration. Do not run two drills together.
+
+A successful run requires a recovered scrape and cleared warning in both systems. Inspect `summary.json` and `alertmanager.json` in the printed directory under `artifacts/incidents/`. The HTTP checks are samples. They do not prove uninterrupted availability.
+
+If the shell was killed or a concurrent change prevented restoration, inspect the target first. To restore the default lab settings, repeat the configure and observer commands above. Confirm the warning clears before retrying.
 
 ## Disconnect
 
